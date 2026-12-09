@@ -121,7 +121,7 @@ Listed in pipeline order.
 | Attribute | Purpose | Page |
 |-----------|---------|------|
 | `RestrictIP` | Allow only listed client IPs / CIDR ranges | [RestrictIP.md](attributes/RestrictIP.md) |
-| `AllowWithToken` | Establish a session from a Bearer token, for API clients | none; see below |
+| `AllowWithToken` | Sign in the owner of a Bearer token for this request, for API clients | none; see below |
 | `RequireLogin` | Require a signed-in, verified user | [RequireLogin.md](attributes/RequireLogin.md) |
 | `RequireAuthLevel` | Require a minimum `auth.level`. **Shelved**: use `RequirePermission` | [RequireAuthLevel.md](attributes/RequireAuthLevel.md) |
 | `RequirePermission` | Require named capabilities (`allow.*`); implies login | [RequirePermission.md](attributes/RequirePermission.md) |
@@ -139,6 +139,13 @@ token or missing owner is a `401`. A valid token calls `Session::establish()`
 for its owner, sets `$_SESSION['_api_token_auth']` and updates `last_used_at`.
 It does not check that the owner is verified; `RequireLogin` after it does.
 
+A request whose header is `Bearer zk_…` (`Request::apiToken()`) has no PHP
+session: `Application::__construct()` does not start one, and `$_SESSION` is a
+plain array. The login that `AllowWithToken` writes lasts for that request only.
+No session is saved and no session cookie is sent, so each request presents the
+token, and a revoked or expired token is refused on the next request. A session
+cookie sent with the token is not read.
+
 ## Order
 
 Attributes are not sorted at runtime: declaration order is execution order,
@@ -146,7 +153,7 @@ class level before method level. The order to declare them in:
 
 ```php
 #[RestrictIP([...])]              //  1. Network deny; needs nothing from the session
-#[AllowWithToken]                 //  2. Establishes a session from a Bearer token
+#[AllowWithToken]                 //  2. Signs in a Bearer token's owner, this request only
 #[RequireLogin]                   //  3. Who are you
 #[RequireAuthLevel(1)]            //  4. Shelved; holds a slot because modules still declare it
 #[RequirePermission('allow.api')] //  5. What may you do
@@ -168,8 +175,8 @@ method-level `#[AllowWithToken]` reads correctly at each site and is wrong
 combined: the Bearer caller is sent to the login page before the attribute that
 would have authenticated it runs.
 
-- **`AllowWithToken` before every gate.** It creates a session; the gates check
-  one.
+- **`AllowWithToken` before every gate.** It writes the login; the gates check
+  it.
 - **`AuditLog` after `AllowWithToken`.** It records `Session::userId()`, so
   before it every Bearer-authenticated request is logged with no user.
 - **Auth before request shape.** An anonymous caller gets `401` rather than a

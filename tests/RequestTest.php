@@ -426,4 +426,96 @@ class RequestTest extends ZeroTestCase
             'data scheme'          => ['data:text/html,<script>0</script>'],
         ];
     }
+
+    /* ── The Authorization header and API tokens ── */
+
+    /**
+     * Sets the two server keys the Authorization header can arrive under,
+     * runs $check, and removes them again. Null leaves a key out.
+     */
+    private function withAuthorization(?string $header, ?string $redirected, callable $check): void
+    {
+        $saved = [$_SERVER['HTTP_AUTHORIZATION'] ?? null, $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null];
+        unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
+        if ($header !== null) {
+            $_SERVER['HTTP_AUTHORIZATION'] = $header;
+        }
+        if ($redirected !== null) {
+            $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] = $redirected;
+        }
+        try {
+            $check();
+        } finally {
+            unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
+            if ($saved[0] !== null) {
+                $_SERVER['HTTP_AUTHORIZATION'] = $saved[0];
+            }
+            if ($saved[1] !== null) {
+                $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] = $saved[1];
+            }
+        }
+    }
+
+    public function testNoAuthorizationHeaderGivesNullEverywhere(): void
+    {
+        $this->withAuthorization(null, null, function () {
+            $this->assertNull(Request::authorizationHeader());
+            $this->assertNull(Request::bearerToken());
+            $this->assertNull(Request::apiToken());
+        });
+    }
+
+    public function testAnEmptyAuthorizationHeaderCountsAsAbsent(): void
+    {
+        $this->withAuthorization('', null, function () {
+            $this->assertNull(Request::authorizationHeader());
+        });
+    }
+
+    public function testAnApiTokenIsABearerCredentialWithThePrefix(): void
+    {
+        $this->withAuthorization('Bearer zk_abc123', null, function () {
+            $this->assertSame('Bearer zk_abc123', Request::authorizationHeader());
+            $this->assertSame('zk_abc123', Request::bearerToken());
+            $this->assertSame('zk_abc123', Request::apiToken());
+        });
+    }
+
+    public function testTheBearerSchemeIsCaseInsensitive(): void
+    {
+        $this->withAuthorization('bearer   zk_abc', null, function () {
+            $this->assertSame('zk_abc', Request::apiToken());
+        });
+    }
+
+    public function testTheRedirectedHeaderIsReadWhenThePlainOneIsMissing(): void
+    {
+        $this->withAuthorization(null, 'Bearer zk_after_rewrite', function () {
+            $this->assertSame('zk_after_rewrite', Request::apiToken());
+        });
+    }
+
+    public function testTheHeaderWithoutRedirectWinsWhenBothArePresent(): void
+    {
+        $this->withAuthorization('Bearer zk_plain', 'Bearer zk_redirected', function () {
+            $this->assertSame('zk_plain', Request::apiToken());
+        });
+    }
+
+    public function testABearerCredentialWithoutThePrefixIsNotAnApiToken(): void
+    {
+        $this->withAuthorization('Bearer abc123', null, function () {
+            $this->assertSame('abc123', Request::bearerToken());
+            $this->assertNull(Request::apiToken());
+        });
+    }
+
+    public function testAnotherSchemeIsNeitherABearerTokenNorAnApiToken(): void
+    {
+        $this->withAuthorization('Basic emtfYWJjOng=', null, function () {
+            $this->assertSame('Basic emtfYWJjOng=', Request::authorizationHeader());
+            $this->assertNull(Request::bearerToken());
+            $this->assertNull(Request::apiToken());
+        });
+    }
 }

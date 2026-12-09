@@ -15,7 +15,12 @@ many holders at once, modules, the audit log's filters, and the firewall's refus
 checks what a call that works changes, what a form and a script are answered, each refusal with
 its status and reason, and that a caller without `allow.admin` gets a 404 and changes nothing.
 
-Both classes get their site from the `BareSite` trait (`BareSite.php`): the build, the lock, one
+`TokenRequestTest` puts a module with `#[AllowWithToken]` in the same kind of site and proves that
+a request with an API token has no session: the owner is signed in for that request, no session
+file is written, a session cookie sent with the token is not read, and a request without the
+token, or with a revoked one, is refused.
+
+All three classes get their site from the `BareSite` trait (`BareSite.php`): the build, the lock, one
 request per PHP process, the captured mail. A new acceptance class uses the trait and
 `require_once`s it, since the test autoloader does not map this folder.
 

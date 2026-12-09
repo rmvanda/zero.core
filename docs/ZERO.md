@@ -120,9 +120,9 @@ The libraries that belong to no module are in `core/lib/`: `Zero\Lib\Http`, `Zer
 `Zero\Lib\CloudFlare`, `Zero\Lib\Net` (`Cidr`, `TrustedProxy`) and the class `Zero\Lib\Crypto`.
 
 - A `lib/` class takes the acting user and its dependencies as arguments rather than reading the
-  session. For a Bearer-token caller (`#[AllowWithToken]`) the session exists only after the
-  endpoint's attributes run, so a module builds a `lib/` object when an endpoint first needs it,
-  not in its constructor.
+  session. For a Bearer-token caller (`#[AllowWithToken]`) the login exists only after the
+  endpoint's attributes run, and only for that request (there is no PHP session), so a module
+  builds a `lib/` object when an endpoint first needs it, not in its constructor.
 - **Groups and permissions come from core.** A module calls `Zero\Core\Access\Group` and
   `Zero\Core\Access\Permission` (`Group::forUser($userId)`, `$perm->can(...)`, `$perm->sqlCan(...)`
   for a listing) and never writes SQL against their tables. See Permission System.

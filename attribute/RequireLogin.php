@@ -122,12 +122,18 @@ class RequireLogin {
      * only for branches whose behaviour differs by login state, not for
      * gating — a single predicate instead of two that can drift apart again.
      *
+     * isLoggedIn() is the whole test: whether PHP started a session is not
+     * part of it. A request with an API token has no session, and
+     * #[AllowWithToken] fills $_SESSION for that request only (see
+     * Application::__construct()). A request with no session and no token has
+     * an empty $_SESSION, which isLoggedIn() refuses.
+     *
      * @return bool Returns true if approved, redirects if denied
      */
     public function handler() {
         // Check if user is logged in
         // TODO: make this configurable on whether verified should be a gate or not
-        if (session_status() == PHP_SESSION_NONE || !Session::isLoggedIn()) {
+        if (!Session::isLoggedIn()) {
             Console::warn("RequireLogin attribute blocked request: user not logged in");
             $this->redirectToLogin();
         }

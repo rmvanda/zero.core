@@ -13,11 +13,13 @@ class RequireAuthLevel{
     public function __construct(public $level = 9){}
 
     public function handler(){
-        // session_status() checked FIRST, before touching Session::user(): with
-        // no session there is nothing to look up, and current()->authLevel() is
+        // The user id checked FIRST, before touching Session::user(): with no
+        // login there is nothing to look up, and current()->authLevel() is
         // a database-backed call (memoized, but still a query) — no sense
-        // paying for it just to be denied a line later.
-        if (session_status() == PHP_SESSION_NONE) {
+        // paying for it just to be denied a line later. Not session_status():
+        // a request with an API token has no session but has a login (see
+        // Application::__construct()).
+        if (\Zero\Core\Session::userId() === null) {
             Console::warn("RequireAuthLevel attribute blocked request: required level {$this->level}, user level: none");
             throw new HTTPError(401, "Authentication required");
         }

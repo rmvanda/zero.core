@@ -18,6 +18,8 @@ function pprint($m){
 }
 
 require_once __DIR__ . "/Modules.php";
+// The constructor asks Request::apiToken() before the autoloader is registered.
+require_once __DIR__ . "/Request.php";
 
 class Application {
 
@@ -40,6 +42,20 @@ class Application {
     */
     public function __construct(){
         ob_start();
+
+        // A request that presents an API token gets no session. The token is
+        // its credential, on this request and on each one after it.
+        // #[AllowWithToken] checks the token and fills $_SESSION through
+        // Session::establish(); here $_SESSION is a plain array, so that login
+        // ends with the request. With a session, PHP would save it and send a
+        // cookie that is a full login for the token's owner: it worked without
+        // the token, and went on working after the token was revoked. A session
+        // cookie sent with the token is not read.
+        if (Request::apiToken() !== null) {
+            $_SESSION = [];
+            return;
+        }
+
         // Start session for all module requests
         if (session_status() === PHP_SESSION_NONE) {
             session_start();

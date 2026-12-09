@@ -128,8 +128,10 @@ encrypted at rest with `Zero\Lib\Crypto` (AES-256-GCM, key `APP_ENCRYPTION_KEY` 
 `Zero\Core\Session::establish()` is the single writer of the login session. All three sign-in
 paths call it — `Auth::complete()` (OAuth), the `/auth/token` consumer (magic link), and
 `core/attribute/AllowWithToken.php` (API tokens) — so a session is identical regardless of how
-it was created, and the session id is rotated at the privilege boundary in every case. It sets
-every key below. `AllowWithToken` additionally sets `$_SESSION['_api_token_auth']`.
+it was created. It sets every key below. When a PHP session is active, it rotates the session id
+at the privilege boundary. A request with an API token has no PHP session
+(`Application::__construct()` starts none), so for `AllowWithToken` the keys last for that request
+only and no id is rotated. `AllowWithToken` additionally sets `$_SESSION['_api_token_auth']`.
 
 ```
 $_SESSION['user_id']        // users.id — RequireLogin gates on this

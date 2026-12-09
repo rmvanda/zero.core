@@ -37,6 +37,11 @@ true, which requires **a session for a verified account**:
 isset($_SESSION['email']) && isset($_SESSION['verified']) && $_SESSION['verified']
 ```
 
+Whether PHP started a session is not part of the test. A request with an API
+token has no PHP session, and `#[AllowWithToken]` fills `$_SESSION` for that
+request only; that login passes. A request with no session and no token has an
+empty `$_SESSION` and is refused.
+
 A `user_id` in the session is not enough. `AllowWithToken` calls
 `Session::establish()` for any token owner without checking `verified`, and
 such a session is refused here. The attribute and the helper share this one

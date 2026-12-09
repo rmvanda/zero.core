@@ -268,6 +268,48 @@ class Request
         return trim($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '') !== '';
     }
 
+    /** The prefix of an API token, the credential #[AllowWithToken] accepts. */
+    public const API_TOKEN_PREFIX = 'zk_';
+
+    /**
+     * The Authorization header, or null when the request has none.
+     *
+     * Read from HTTP_AUTHORIZATION, then REDIRECT_HTTP_AUTHORIZATION: after a
+     * rewrite, Apache gives the header to PHP only under the second name.
+     */
+    public static function authorizationHeader(): ?string
+    {
+        $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+        return is_string($header) && $header !== '' ? $header : null;
+    }
+
+    /**
+     * The credential of an "Authorization: Bearer <credential>" header, or
+     * null when the header is absent or is not a Bearer header.
+     */
+    public static function bearerToken(): ?string
+    {
+        $header = self::authorizationHeader();
+        if ($header === null || !preg_match('/^Bearer\s+(.+)$/i', $header, $m)) {
+            return null;
+        }
+        return $m[1];
+    }
+
+    /**
+     * The API token the request presents, or null. An API token is a Bearer
+     * credential that starts with API_TOKEN_PREFIX.
+     *
+     * Static and reads only $_SERVER, so it answers before a Request is built:
+     * Application::__construct() asks it before it starts a session, because a
+     * request that presents an API token gets no session (see there).
+     */
+    public static function apiToken(): ?string
+    {
+        $token = self::bearerToken();
+        return $token !== null && str_starts_with($token, self::API_TOKEN_PREFIX) ? $token : null;
+    }
+
     private function convertJSONtoPOST(){
 
         // Only auto-decode bodies that declare themselves as JSON. Raw binary

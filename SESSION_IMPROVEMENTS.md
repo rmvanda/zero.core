@@ -4,10 +4,10 @@
 `remember_tokens` table. `RequireLogin` redirects to `/user/login?r=y` when the session is
 gone. Read this as a design, not as behaviour. Checked against the code 2026-11-21.
 
-**Related:** `core/docs/TOKEN_ISSUE.md` changes how sessions start for API-token requests and
-touches the same code (`Application::__construct()`, `Session::establish()`); plan the two
-together. `SESSION_LIFECYCLE_HANDOFF.md`, an untracked file in the root of the unisolu.com
-site checkout (outside this repository), covers session start and lifetime more broadly.
+**Related:** a request with an API token has no PHP session (`Application::__construct()`
+starts none; see `core/docs/ATTRIBUTES.md`, `AllowWithToken`). `SESSION_LIFECYCLE_HANDOFF.md`,
+an untracked file in the root of the unisolu.com site checkout (outside this repository),
+covers session start and lifetime more broadly.
 
 ## Goal
 
@@ -120,7 +120,7 @@ class RememberToken {
 `RequireLogin::handler()`, before it gives up:
 
 ```php
-if (session_status() == PHP_SESSION_NONE || !Session::isLoggedIn()) {
+if (!Session::isLoggedIn()) {
     if (RememberToken::tryRehydrate()) {
         return $this->approved = true;
     }
@@ -198,7 +198,7 @@ No data migration.
    `session_start()` fixes that at the cost of a cookie check on every anonymous request.
 4. **A "remember me" checkbox, or always remember?** Always is simpler. A checkbox is kinder
    on shared devices.
-5. **Interaction with `core/docs/TOKEN_ISSUE.md`.** A request carrying a Bearer token must
+5. **API-token requests.** A request carrying a Bearer token has no PHP session and must
    never rehydrate from a remember cookie.
 
 ## Test plan

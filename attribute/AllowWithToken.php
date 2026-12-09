@@ -6,6 +6,7 @@ use \Attribute;
 use \Zero\Core\Console;
 use \Zero\Core\Exception\HTTPError;
 use \Zero\Core\Database;
+use \Zero\Core\Request;
 
 /**
  * AllowWithToken Attribute
@@ -14,6 +15,12 @@ use \Zero\Core\Database;
  * If a valid Authorization: Bearer zk_... header is present,
  * populates $_SESSION with user data so downstream attributes
  * (RequireLogin, RequireAuthLevel, etc.) work transparently.
+ *
+ * The login lasts for this request only. A request with an API token has no
+ * PHP session (Application::__construct() starts none), so nothing is saved
+ * and no session cookie is sent: each request must present the token, and a
+ * revoked or expired token is refused at once. A session cookie sent with
+ * the token is not read.
  *
  * If no Authorization header is present, passes through silently
  * to allow normal session-based authentication.
@@ -36,26 +43,22 @@ class AllowWithToken {
      * @return bool Returns true to continue, throws HTTPError to halt
      */
     public function handler() {
-        // Get the Authorization header
-        $authHeader = $_SERVER['HTTP_AUTHORIZATION']
-                   ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
-                   ?? null;
-
+        // Get the Authorization header. Request reads it, so this attribute
+        // and Application::__construct() agree on what a token request is.
         // No header present — pass through for normal session auth
-        if (!$authHeader) {
+        if (Request::authorizationHeader() === null) {
             return $this->approved = true;
         }
 
         // Must be Bearer format
-        if (!preg_match('/^Bearer\s+(.+)$/i', $authHeader, $matches)) {
+        $token = Request::bearerToken();
+        if ($token === null) {
             Console::warn("AllowWithToken: malformed Authorization header");
             throw new HTTPError(401, "Invalid authorization header");
         }
 
-        $token = $matches[1];
-
         // Must be a zk_ prefixed token
-        if (!str_starts_with($token, 'zk_')) {
+        if (Request::apiToken() === null) {
             Console::warn("AllowWithToken: token missing zk_ prefix");
             throw new HTTPError(401, "Invalid API token format");
         }
@@ -91,6 +94,8 @@ class AllowWithToken {
             // API-token auth produces a session identical to an interactive
             // login. This block used to duplicate Auth::complete() by hand and
             // had drifted: no created_at, no login_provider, no session rotation.
+            // There is no PHP session here, so establish() fills $_SESSION for
+            // this request and rotates no session id.
             $user = \Zero\Core\Access\User::find((int) $tokenRow['user_id']);
 
             if (!$user) {
@@ -105,7 +110,8 @@ class AllowWithToken {
 
             \Zero\Core\Session::establish($user);
 
-            // Flag so downstream code can distinguish token-based auth
+            // Flag so downstream code can distinguish token-based auth.
+            // Per request, like the rest of this login.
             $_SESSION['_api_token_auth'] = true;
 
             Console::info("AllowWithToken: authenticated user {$user->id} via API token");

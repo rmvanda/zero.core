@@ -205,5 +205,5 @@ How each adapter derives `verified`:
 `verified`. The owner declined to change this (2026-08-16, finding 8 in
 `IMPORTANT_AUTH_POLISH.md`, an untracked file in the site root, outside this repository):
 every use of `#[AllowWithToken]` is paired with `#[RequireLogin]` or `#[RequirePermission]`,
-and that gate refuses the unverified session. Listed here so it is not re-raised. The session
-that token auth creates is the subject of `core/docs/TOKEN_ISSUE.md`.
+and that gate refuses the unverified session. Listed here so it is not re-raised. The login
+that token auth creates lasts for one request; see `core/docs/ATTRIBUTES.md`.

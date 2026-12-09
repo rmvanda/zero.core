@@ -25,6 +25,9 @@
  *   - argv[4] the REQUEST_URI the denial is happening on. This is what
  *     handler() considers storing as $_SESSION['return_url'], and it is
  *     attacker-controlled in production, so the tests need to choose it.
+ *   - argv[5] "nosession" → with a '{...}' argv[1], $_SESSION is filled but
+ *     session_start() is never called: the shape of a request that presents
+ *     an API token (no PHP session, a login for this request only).
  *
  * Output (two lines):
  *   line 1, the outcome —
@@ -78,7 +81,9 @@ namespace {
     $session = json_decode($arg, true);
 
     if ($session !== null) {
-        session_start();
+        if (($argv[5] ?? 'session') !== 'nosession') {
+            session_start();
+        }
         $_SESSION = $session;
     }
     // else: no session at all — $_SESSION is left undefined, exactly like a

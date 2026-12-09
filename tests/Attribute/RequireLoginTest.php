@@ -93,7 +93,8 @@ class RequireLoginTest extends ZeroTestCase
         ?array $session,
         ?string $redirect,
         bool $acceptsJSON,
-        ?string $requestUri
+        ?string $requestUri,
+        bool $withoutSession = false
     ): array {
         $arg = $session === null ? 'null' : json_encode($session);
 
@@ -111,6 +112,7 @@ class RequireLoginTest extends ZeroTestCase
                 $redirect ?? 'null',
                 $acceptsJSON ? 'json' : 'html',
                 $requestUri ?? '/gated/endpoint',
+                $withoutSession ? 'nosession' : 'session',
             ],
             $descriptors,
             $pipes,
@@ -171,6 +173,42 @@ class RequireLoginTest extends ZeroTestCase
     public function testDeniesWhenThereIsNoSessionAtAll(): void
     {
         $this->assertSame('HEADER:Location: /user/login?r=y', $this->probe(null));
+    }
+
+    /* ── A request with an API token: no PHP session, $_SESSION filled ──
+     *
+     * Application::__construct() starts no session for a request that
+     * presents an API token, and #[AllowWithToken] fills $_SESSION through
+     * Session::establish() for that request only. The gate reads
+     * Session::isLoggedIn() alone, so that login passes and an empty one
+     * does not. Before, the gate also refused when session_status() was
+     * PHP_SESSION_NONE, which would refuse every token request.
+     */
+
+    public function testAdmitsALoginWithoutAPhpSession(): void
+    {
+        $lines = $this->probeRaw([
+            'user_id'  => 1,
+            'email'    => 'a@example.invalid',
+            'verified' => 1,
+        ], null, true, null, withoutSession: true);
+        $this->assertSame('APPROVED', $lines[0] ?? '');
+    }
+
+    public function testDeniesAnUnverifiedLoginWithoutAPhpSession(): void
+    {
+        $lines = $this->probeRaw([
+            'user_id'  => 1,
+            'email'    => 'a@example.invalid',
+            'verified' => 0,
+        ], null, true, null, withoutSession: true);
+        $this->assertSame('HTTPERROR:401:Authentication required', $lines[0] ?? '');
+    }
+
+    public function testDeniesAnEmptySessionArrayWithoutAPhpSession(): void
+    {
+        $lines = $this->probeRaw([], null, true, null, withoutSession: true);
+        $this->assertSame('HTTPERROR:401:Authentication required', $lines[0] ?? '');
     }
 
     /**

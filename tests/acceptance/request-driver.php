@@ -3,7 +3,7 @@
  * One request to a site, in its own PHP process, as a web server would make it.
  *
  * Run by BareSiteTest as `php request-driver.php <spec.json>`. The spec names the
- * site, the request (method, uri, post, accept, ip), the session id to continue
+ * site, the request (method, uri, post, accept, ip, authorization), the session id to continue
  * and where to put the answer. The page goes to stdout; what a web server would
  * have sent besides the body (status, headers, the session id the request ended
  * with) and the name of the database the request's own connection is on go to
@@ -35,6 +35,10 @@ $_SERVER['HTTP_HOST']      = $spec['host'];
 $_SERVER['SERVER_NAME']    = $spec['host'];
 $_SERVER['REMOTE_ADDR']    = $spec['ip'];
 $_SERVER['HTTP_ACCEPT']    = $spec['accept'];
+if (($spec['authorization'] ?? null) !== null) {
+    // An Authorization header, as Apache hands it to PHP.
+    $_SERVER['HTTP_AUTHORIZATION'] = $spec['authorization'];
+}
 $_SERVER['SCRIPT_NAME']    = '/index.php';
 $_GET     = $get;
 $_POST    = $spec['post'];

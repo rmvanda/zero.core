@@ -82,8 +82,9 @@ public function dashboard() {}     // auth.level >= 1
 
 ## The check
 
-1. No active session (`session_status() == PHP_SESSION_NONE`): deny, before
-   any lookup.
+1. No user id (`Session::userId() === null`): deny, before any lookup. Not
+   `session_status()`: a request with an API token has no PHP session but has a
+   login.
 2. `Session::user()?->authLevel() ?? 0`. `User::authLevel()` is the
    `auth.level` key of `user_settings`, read from the database and memoized per
    request. It is not a session value, so a changed level takes effect on the

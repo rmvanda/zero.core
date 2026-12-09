@@ -214,11 +214,12 @@ trait BareSite
     /**
      * One request. Returns what a browser would see: body, status, headers, and
      * the PHP messages the request logged. Sends the test's session cookie and
-     * keeps the one the request ended with.
+     * keeps the one the request ended with. $authorization is sent as the
+     * Authorization header.
      *
      * @return array{body:string,status:int,headers:string[],errors:string[]}
      */
-    private function request(string $uri, string $method = 'GET', array $post = [], ?string $sid = null, ?string $script = null, string $accept = 'text/html'): array
+    private function request(string $uri, string $method = 'GET', array $post = [], ?string $sid = null, ?string $script = null, string $accept = 'text/html', ?string $authorization = null): array
     {
         $n = ++self::$requests;
         $dir = self::$tmp . '/req';
@@ -232,7 +233,7 @@ trait BareSite
             'host' => self::DOMAIN, 'ip' => '203.0.113.9', 'accept' => $accept,
             'sid' => $sid, 'sessions' => self::$tmp . '/sessions',
             'errorLog' => $errorLog, 'consoleLog' => $dir . '/zero.log', 'meta' => $meta,
-            'script' => $script,
+            'script' => $script, 'authorization' => $authorization,
         ]));
         $driver = __DIR__ . '/request-driver.php';
         $cmd = 'php ' . escapeshellarg($driver) . ' ' . escapeshellarg($specFile) . ' 2>&1';

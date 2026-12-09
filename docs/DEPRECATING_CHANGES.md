@@ -10,6 +10,32 @@ that text belongs in this file.
 
 Newest first.
 
+## 2026-12 — A request with an API token has no session
+
+### The session of an API-token request — REMOVED
+
+`Application::__construct()` started a PHP session for every request, including one with an
+`Authorization: Bearer zk_…` header. `#[AllowWithToken]` then wrote the token owner's login into
+that session through `Session::establish()`, which also rotated the session id. PHP saved the
+session and sent its cookie. That cookie was a full login for the token's owner: it worked
+without the token, on every endpoint, and went on working after the token was revoked or
+expired, until the session expired (7 days). A client that discarded cookies left one session
+file per request.
+
+| Was | Now |
+|-----|-----|
+| A session started, saved, and its cookie sent | No session: `$_SESSION` is a plain array for the request |
+| The login outlived the token | The login lasts one request; a revoked token is refused on the next |
+| A session cookie sent with the token was read | It is not read; the token decides who is signed in |
+| `establish()` rotated the session id on each API call | No session id to rotate |
+| `AllowWithToken` read the `Authorization` header itself | `Request::authorizationHeader()`, `bearerToken()`, `apiToken()` |
+| `RequireLogin` also refused when `session_status()` was `PHP_SESSION_NONE` | `Session::isLoggedIn()` alone |
+| `RequireAuthLevel` refused when `session_status()` was `PHP_SESSION_NONE` | It refuses when `Session::userId()` is null |
+
+`core/docs/TOKEN_ISSUE.md`, the proposal for this change, is deleted. It proposed keeping a
+session without a cookie and discarding it at the end of the request; the change starts no
+session instead.
+
 ## 2026-11 — Session regeneration by age
 
 ### The age check in `Application::__construct()` — REPLACED
