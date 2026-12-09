@@ -25,7 +25,12 @@ token, or with a revoked one, is refused.
 `#[WritesSession]` is saved, a read leaves the session closed, and a write without the attribute
 is not saved and raises the warning that names it.
 
-All four classes get their site from the `BareSite` trait (`BareSite.php`): the build, the lock, one
+`GateOrderTest` proves that an endpoint's gates run before its module is constructed: a refused
+request never runs the constructor, the refusal still renders with the module's own error view
+in its frame, an `HTTPError` from a constructor renders as an error page, and an anonymous
+visitor to `/admin` gets the same 404 as an unknown URL, with no login redirect.
+
+All five classes get their site from the `BareSite` trait (`BareSite.php`): the build, the lock, one
 request per PHP process, the captured mail. A new acceptance class uses the trait and
 `require_once`s it, since the test autoloader does not map this folder.
 

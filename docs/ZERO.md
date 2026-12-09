@@ -22,7 +22,7 @@ How the Zero Framework works under the hood. For what is in the repository and h
 
 `index.php` defines `ZERO_ROOT`, `ROOT_PATH`, `VIEW_PATH` and `MODULE_PATH` and calls the four `Application` methods (`core/README.md` shows the file).
 
-1. `new Application()` starts output buffering. When the request carries the session cookie, it starts that session (`Session::start()`). Any other request has no session until code writes to it (see Session start).
+1. `new Application()` starts output buffering. When the request carries the session cookie, it reads that session without a lock (`Session::read()`). Any other request has no session until code writes to it, and a request with an API token never has one (see Session start).
 2. `registerAutoloaders()` configures `Modules`, registers the class loading described below and loads the plugins.
 3. `parseRequest()` builds `Request` from the URL: `/module/endpoint/arg1/arg2` → module, endpoint, args array. Module and endpoint are lowercased, and kebab-case becomes camelCase (`/user-profile/edit` → `UserProfile::edit()`). An empty path is `index/index`; a path of one segment gets the endpoint `index`.
 4. `defineConstants()` reads the strings and config files (see Configuration System).

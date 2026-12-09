@@ -63,8 +63,9 @@ Abstract base class of every admin controller. Extends `Module`.
 
 ### `Admin` (`core/modules/Admin/Admin.php`)
 
-`Zero\Core\Module\Admin`, `#[RequirePermission('allow.admin')]` on the class. It holds the dashboard
-and routes everything else through `__call`.
+`Zero\Core\Module\Admin`. It has no gate attribute and no constructor of its own: the admin gate
+is `AdminResponse::__construct()` (see Access). It holds the dashboard and routes everything else
+through `__call`.
 
 ```
 /admin                    → Admin::index()
@@ -224,8 +225,9 @@ without an order last, then by name. Each card carries `name`, `slug`, `label`, 
 
 `/admin/links/edit/5`:
 
-1. `Application::run()` resolves `Admin`, checks its `#[RequirePermission('allow.admin')]` and
-   calls `links('edit', '5')`, which `Admin` does not have.
+1. `Application::run()` resolves `Admin` and constructs it. `AdminResponse::__construct()`
+   refuses anyone without `allow.admin` with the 404 of an unknown URL. Then `run()` calls
+   `links('edit', '5')`, which `Admin` does not have.
 2. `Admin::__call('links', ['edit', '5'])` turns `links` into `Links`. It looks for
    `Zero\Module\Links\Admin\LinksAdmin` only when `Application::isModuleName()` and
    `Modules::routable()` both pass, so the admin file of a module that is switched off is never

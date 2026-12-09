@@ -24,7 +24,7 @@ There are five hooks. `Application` fires each with `PluginLoader::hook()`.
 Order within a request, as the site's `index.php` calls it:
 
 ```
-new Application()                 output buffering on, session started
+new Application()                 output buffering on, session read (read only, if any)
 registerAutoloaders()
   ├ autoloaders registered, Composer's vendor/autoload.php loaded
   ├ PluginLoader::load()
@@ -39,8 +39,8 @@ run($module, $endpoint, $args)
   ├ ban check, module check
   ├ module class resolved
   ├ beforeRun
-  ├ module constructed
   ├ attributes checked (RequireLogin, ...)
+  ├ module constructed
   ├ endpoint called
   └ afterRun
 Application::__destruct()         output buffer flushed

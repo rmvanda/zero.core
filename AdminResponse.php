@@ -485,11 +485,11 @@ abstract class AdminResponse extends Module {
         // This is the third dispatcher, alongside Application::run() and
         // Module::__call(), and it needs its own gate for the same reason: it
         // calls a controller method directly, so attributes declared on a
-        // module-admin controller never ran. /admin/* is still covered by
-        // Admin's own class-level #[RequirePermission('allow.admin')], which
-        // Application::run() resolves — but the per-controller attributes were
-        // dead, so a controller could not require anything FINER than the
-        // blanket admin permission.
+        // module-admin controller never ran. /admin/* is still covered by the
+        // admin gate in AdminResponse::__construct(), which refused when Admin
+        // was constructed — but the per-controller attributes were dead, so a
+        // controller could not require anything FINER than the blanket admin
+        // permission.
         //
         // Before construction, so the gate precedes the controller's own
         // constructor work.
