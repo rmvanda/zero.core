@@ -35,8 +35,14 @@ abstract class AdminResponse extends Module {
     protected $breadcrumbs = [];
 
     /**
-     * Constructor - enforces admin permission check
-     * and prevents public symlink creation for admin assets
+     * Constructor - THE admin gate, and prevents public symlink creation for
+     * admin assets.
+     *
+     * Every class of AdminResponse is gated here, Admin and its screens and
+     * every module's offering, however it is reached. It is the first thing
+     * that runs: a subclass that writes its own constructor calls
+     * parent::__construct() before it does any work of its own, or that work
+     * runs for a request the gate refuses.
      */
     public function __construct() {
         // Anyone who is not an admin, signed in or not, gets the 404 an unknown

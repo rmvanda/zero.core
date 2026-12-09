@@ -10,6 +10,14 @@ that text belongs in this file.
 
 Newest first.
 
+## 2026-12 — Gates run before the module is constructed
+
+| Was | Now |
+|---|---|
+| `Application::run()` constructed the module, then checked its attributes. Every constructor (database connections, models, API clients) ran for refused requests, and an `HTTPError` from a constructor was outside the `try` | The attributes are checked first, then the module is constructed, both inside the `try`. The other three dispatchers already did this |
+| The refusal rendered through the constructed module | `Response::errorPageFor($class)` builds the module with only the framework's constructor, to render an error before the module exists |
+| `#[RequirePermission('allow.admin')]` on `Admin`, which never decided anything: `AdminResponse::__construct()` refused first. With gates first it would have sent anonymous visitors to the login page | Removed. `AdminResponse::__construct()` is the only admin gate. `RequirePermission` takes `hidden: true` for a gate that refuses in the same way |
+
 ## 2026-12 — The session is read only by default
 
 ### The session lock for the whole request — REMOVED

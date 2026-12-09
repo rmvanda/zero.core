@@ -257,10 +257,12 @@ Capabilities themselves are described in `core/docs/PERMISSIONS.md`. The admin l
 
 1. **`AdminResponse::__construct()`**: anyone without `allow.admin`, signed in or not, gets the
    404 an unknown URL gets: the same page, from a plain `Response`, with the same detail. There
-   is no login redirect and no access request, so nothing says an admin lives at the URL. Every
-   admin controller inherits this, so an offering always needs `allow.admin` whatever else it
-   asks for.
-2. **`#[RequirePermission('allow.admin')]` on `Admin`** and on each of its own screens.
+   is no login redirect and no access request, so nothing says an admin lives at the URL. It is
+   the first thing the constructor does, and every admin controller inherits it, so an offering
+   always needs `allow.admin` whatever else it asks for. `Admin` has no constructor and no gate
+   attribute of its own. A subclass that writes a constructor calls `parent::__construct()`
+   first.
+2. **`#[RequirePermission('allow.admin')]` on each of Admin's own screens** (`Admin\Modules`).
 3. **Attributes on an offering or submodule**, class or method level
    (`#[RequirePermission('allow.aws.bill.read')]` on `BillingAdmin`): checked before the controller is constructed, by
    `routeToModuleAdmin()` for an offering and by `Module::__call` for a submodule.

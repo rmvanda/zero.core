@@ -59,14 +59,13 @@ reached through `__call()`, which cannot carry a per-endpoint attribute. Ttrpg's
 4. **The attribute needs the module instance, and attributes are not given one.**
    `handler()` takes no arguments on all ten existing attributes, and
    `Application::checkAttributes(string $class, string $endpoint)` has four callers:
-   - `Application::run()` — constructs the module first, then checks. An instance exists.
-   - `Module::__call()` (submodules), `AdminResponse::routeToModuleAdmin()` and
-     `Response::__call()` (standalone Index pages) — check **before** construction, on
-     purpose, so a gate precedes the constructor's work. No instance exists.
+   `Application::run()`, `Module::__call()` (submodules), `AdminResponse::routeToModuleAdmin()`
+   and `Response::__call()` (standalone Index pages). All four check **before** construction,
+   on purpose, so a gate precedes the constructor's work. No instance exists.
 
    So the callback cannot simply ride the existing attribute pass. Either it runs in a second
    step after construction in every dispatcher, or the instance is threaded through
-   `checkAttributes()` → `handleAttributes()` → `handler()` and the three early callers change
+   `checkAttributes()` → `handleAttributes()` → `handler()` and the four callers change
    order for this attribute only. Decide this first; it is most of the work.
 5. **Order.** A callback that reads request data must run after `#[Sanitize]` and
    `#[Validate]`, so it goes last in `ORDER` in `core/tests/module/AttributeOrderTest.php`

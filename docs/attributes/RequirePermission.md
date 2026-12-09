@@ -27,6 +27,23 @@ how to grant one (`$user->grant()`, `$user->revoke()`) are in
 ## Parameters
 
 - `$permissions` (string|array): one key, or a list of keys that are all required.
+- `$hidden` (bool, default `false`): refuse as if nothing were at the URL. See Hidden.
+
+## Hidden
+
+```php
+#[RequirePermission('allow.lab', hidden: true)]
+class Lab extends Module {}
+```
+
+With `hidden: true`, anyone without the keys, signed in or not, gets the 404 an
+unknown URL gets: the same page, from a plain `Response`, with the endpoint as
+the detail. There is no login redirect and no access request, so nothing says
+that something lives at the URL. The Denial table below does not apply.
+
+No module uses it yet. `Admin` refuses in the same way, but by its own gate in
+`AdminResponse::__construct()` (see `core/docs/ADMIN_ARCHITECTURE.md`), not by
+this attribute.
 
 ## The check
 

@@ -6,6 +6,8 @@ use \Attribute;
 use \Zero\Core\Console;
 use \Zero\Core\Exception\HTTPError;
 use \Zero\Core\Request;
+use \Zero\Core\Response;
+use \Zero\Core\Session;
 
 /**
  * RequirePermission Attribute
@@ -17,6 +19,13 @@ use \Zero\Core\Request;
  * Usage:
  *   #[RequirePermission('allow.receipt.view')]                  // one key
  *   #[RequirePermission(['allow.admin', 'allow.aws.bill.read'])] // ALL of them
+ *   #[RequirePermission('allow.admin', hidden: true)]           // refuse as if nothing were here
+ *
+ * hidden: true answers every refusal, signed in or not, with the 404 an unknown
+ * URL gets: the same page, from the same plain Response, with the same detail
+ * (the endpoint). Nothing says that something lives here, and there is no login
+ * redirect or access request to give it away. (Admin itself is gated by
+ * AdminResponse::__construct(), which refuses in the same way.)
  *
  * Declaring #[RequireLogin] alongside is redundant but harmless: handler()
  * opens by delegating to RequireLogin::handler(), because a permission check
@@ -98,8 +107,23 @@ class RequirePermission {
      *
      * @param string|array $permissions Single permission string or array of permissions
      */
-    public function __construct(string|array $permissions) {
+    /**
+     * @param string|array $permissions The key, or every key, the request must hold.
+     * @param bool         $hidden      Refuse with the 404 of an unknown URL. See above.
+     */
+    public function __construct(string|array $permissions, public bool $hidden = false) {
         $this->permissions = is_array($permissions) ? $permissions : [$permissions];
+    }
+
+    /**
+     * Answer as if nothing were at this URL, and end the request. Rendered by a
+     * plain Response, not the module the request named, so the page is the one
+     * an unknown URL gets.
+     *
+     * @return void Never returns: renderError() exits.
+     */
+    private function hide(): void {
+        (new Response())->renderError(new HTTPError(404, Request::$endpoint));
     }
 
     /**
@@ -110,6 +134,19 @@ class RequirePermission {
      *              same for an anonymous caller.
      */
     public function handler(): bool {
+        // A hidden gate refuses anyone without the permissions, signed in or
+        // not, with the same 404. It does not delegate to RequireLogin, whose
+        // redirect would say that something lives here.
+        if ($this->hidden) {
+            foreach ($this->permissions as $permission) {
+                if (!Session::isLoggedIn() || !Session::can($permission)) {
+                    Console::warn("RequirePermission (hidden) blocked request: user " . (Session::userId() ?? 'none') . " missing permission '{$permission}'");
+                    $this->hide();
+                }
+            }
+            return $this->approved = true;
+        }
+
         // RequirePermission implicitly requires login — a permission check is
         // meaningless without an authenticated user. Delegate to RequireLogin
         // so the login-redirect behavior has a single source of truth.

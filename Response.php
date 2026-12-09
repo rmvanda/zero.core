@@ -350,6 +350,30 @@ class Response
      *
      * @param HTTPError $e
      */
+    /**
+     * An instance of $class to render an error with, built without the
+     * class's own constructor.
+     *
+     * Application::run() runs an endpoint's gates before it constructs the
+     * module, so the constructor's own work (a database connection, models, an
+     * API client) runs only for a request the gates let in. A refused request
+     * still needs an object to render the refusal: this one. Only the
+     * framework's constructor runs, the one of the nearest class of Zero\Core
+     * above $class (Module, AdminResponse or Response). That gives the
+     * module's paths, frame, wording and error views, so the page looks as it
+     * does from the module itself, and none of the module's own work.
+     */
+    public static function errorPageFor(string $class): Response
+    {
+        $framework = new \ReflectionClass($class);
+        while ($framework->getNamespaceName() !== __NAMESPACE__) {
+            $framework = $framework->getParentClass();
+        }
+        $page = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+        $framework->getConstructor()->invoke($page);
+        return $page;
+    }
+
     public function renderError(HTTPError $e)
     {
         $code    = $e->getCode();

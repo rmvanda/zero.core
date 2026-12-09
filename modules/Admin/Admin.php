@@ -2,7 +2,6 @@
 
 namespace Zero\Core\Module;
 
-use \Zero\Core\Attribute\RequirePermission;
 use \Zero\Core\AdminResponse;
 use \Zero\Core\Application;
 use \Zero\Core\Console;
@@ -15,7 +14,7 @@ use \Zero\Core\Modules;
  * in submodule/. Every other admin screen belongs to the module it
  * administers, offered from that module's Admin/ folder.
  */
-#[RequirePermission('allow.admin')]
+// No gate of its own: AdminResponse::__construct() is the admin gate.
 class Admin extends AdminResponse {
 
     /**

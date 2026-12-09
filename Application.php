@@ -390,14 +390,23 @@ class Application {
 
         \Zero\Core\PluginLoader::hook($this->plugins, 'beforeRun', $module, $endpoint, $args);
 
-        $moduleInstance = new $Module();
+        // The gates first, then the module. A module's constructor does its
+        // own work (a database connection, models, an API client), and that
+        // runs only for a request the gates let in. The gates need no instance:
+        // they are read from the class. An error before the module exists, a
+        // refusal or an HTTPError from the constructor, is rendered by
+        // Response::errorPageFor(), which builds the module without its own
+        // constructor. Module::__call() and AdminResponse::routeToModuleAdmin()
+        // gate their controllers before construction in the same way.
+        $moduleInstance = null;
         try {
             self::checkAttributes($Module,$endpoint);
+            $moduleInstance = new $Module();
             $moduleInstance -> {$endpoint}(...$args);
         } catch(HTTPError $e){
-            $moduleInstance->renderError($e);
+            ($moduleInstance ?? Response::errorPageFor($Module))->renderError($e);
         } catch(\ArgumentCountError $e){
-            $moduleInstance->renderError(new HTTPError(400));
+            ($moduleInstance ?? Response::errorPageFor($Module))->renderError(new HTTPError(400));
         }
 
         \Zero\Core\PluginLoader::hook($this->plugins, 'afterRun', $module, $endpoint, $args);

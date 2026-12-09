@@ -22,9 +22,12 @@ Only attributes in the `Zero\Core\Attribute\` namespace are run
 `#[\AllowDynamicProperties]`, is ignored.
 
 `checkAttributes()` is public and static because every dispatcher calls it for
-its own `(class, endpoint)` pair. The last three call it before constructing
-the class they dispatch to; `Application::run()` constructs the module first,
-because that instance renders the error.
+its own `(class, endpoint)` pair. Each calls it before it constructs the class
+it dispatches to, so a constructor's own work runs only for a request the gates
+let in. When `Application::run()` has no module yet (a refusal, or an
+`HTTPError` from the constructor), `Response::errorPageFor()` gives it one to
+render the error with: the module built with only the framework's constructor,
+so the page has the module's frame and error views.
 
 | Dispatcher | Checks |
 |---|---|

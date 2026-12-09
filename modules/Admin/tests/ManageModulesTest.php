@@ -104,11 +104,15 @@ class ManageModulesTest extends TestCase
 
     public function testTheWholeAdminModuleSitsBehindTheAdminCapability(): void
     {
-        foreach ([\Zero\Core\Module\Admin::class, \Zero\Core\Module\Admin\Modules::class] as $class) {
-            $attrs = (new \ReflectionClass($class))->getAttributes(\Zero\Core\Attribute\RequirePermission::class);
-            $this->assertCount(1, $attrs, $class);
-            $this->assertSame(['allow.admin'], $attrs[0]->getArguments(), $class);
-        }
+        // Admin's gate is AdminResponse::__construct(), not an attribute: an
+        // attribute on Admin would run first and send a visitor to the login page.
+        $this->assertSame([], (new \ReflectionClass(\Zero\Core\Module\Admin::class))->getAttributes(\Zero\Core\Attribute\RequirePermission::class));
+        $this->assertTrue(is_subclass_of(\Zero\Core\Module\Admin::class, \Zero\Core\AdminResponse::class));
+        $this->assertSame(\Zero\Core\AdminResponse::class, (new \ReflectionClass(\Zero\Core\Module\Admin::class))->getConstructor()->getDeclaringClass()->getName(), 'Admin does not replace the gate');
+
+        $attrs = (new \ReflectionClass(\Zero\Core\Module\Admin\Modules::class))->getAttributes(\Zero\Core\Attribute\RequirePermission::class);
+        $this->assertCount(1, $attrs);
+        $this->assertSame(['allow.admin'], $attrs[0]->newInstance()->permissions);
     }
 
     // ---- applying a POST ---------------------------------------------------

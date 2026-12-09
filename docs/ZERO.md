@@ -28,7 +28,7 @@ How the Zero Framework works under the hood. For what is in the repository and h
 4. `defineConstants()` reads the strings and config files (see Configuration System).
 5. `run()` begins with `banNefariousRequest()` and the check on the module folders (see How a module is found).
 6. `run()` loads the controller of the module `Modules` names, when it exists and is on. With no such module the request is served by a plain `Response`, with `Index` loaded for step 10.
-7. The module is instantiated and its attributes are checked via `Application::checkAttributes()`.
+7. The endpoint's attributes are checked via `Application::checkAttributes()`, then the module is instantiated. Both are inside `run()`'s `try`, so a refusal and an `HTTPError` from a constructor are rendered alike. With no instance yet, `Response::errorPageFor()` builds the module with only the framework's constructor to render the error.
 8. If the method exists: `$module->{$endpoint}(...$args)`. The URL segments are separate arguments, so an endpoint declares named parameters, not a single `$args` array. Extra segments are ignored; a missing required one raises `ArgumentCountError`, which `run()` returns as HTTP 400.
 9. If the method is missing, `Module::__call()` checks for a submodule at `{Module}/submodule/{Endpoint}/{Endpoint}.php`.
 10. With no submodule, `Response::__call()` takes the first of:
