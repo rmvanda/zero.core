@@ -202,8 +202,7 @@ How each adapter derives `verified`:
 ### Not doing: AllowWithToken refusing an unverified token owner
 
 `AllowWithToken` calls `Session::establish()` for the token's owner without checking
-`verified`. The owner declined to change this (2026-08-16, finding 8 in
-`IMPORTANT_AUTH_POLISH.md`, an untracked file in the site root, outside this repository):
+`verified`. The owner declined to change this (2026-08-16, in an auth review):
 every use of `#[AllowWithToken]` is paired with `#[RequireLogin]` or `#[RequirePermission]`,
 and that gate refuses the unverified session. Listed here so it is not re-raised. The login
 that token auth creates lasts for one request; see `core/docs/ATTRIBUTES.md`.
