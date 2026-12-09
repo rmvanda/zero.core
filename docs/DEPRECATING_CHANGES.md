@@ -25,6 +25,13 @@ parallel requests of one page ran one after the other. Comfy and Sandbox called
 | A write that was not saved went unnoticed | `Session::checkUnsaved()` raises a PHP warning naming the endpoint and the keys |
 | `regenerateAgedSession()` ran on the open session | It opens the session for writing only when the session is due a new id |
 
+### The remember-me proposal — DROPPED
+
+`core/SESSION_IMPROVEMENTS.md` proposed a remember-me token (a selector + validator cookie and a
+`remember_tokens` table) to restore an expired session. It was never built, and it is deleted.
+The session cookie, kept for 7 days and renewed by the id rotation, is the persistent login. See
+"Session lifetime" in `ZERO.md`.
+
 ## 2026-12 — A session starts only when it is needed
 
 ### The session of every request — REMOVED
@@ -531,7 +538,7 @@ nothing read the cookie.
 Core sets no such cookie. `Session::hintCookieName()` and its test are gone, and a site may delete
 `SESSION_HINT_COOKIE` from its `constants.ini`. A browser that signed in before the removal keeps its
 old cookie; nothing reads it. Do not bring it back: a client that has lost its session needs a real
-credential (see `core/SESSION_IMPROVEMENTS.md`, the remember-me cookie), not an id it asserts.
+credential (its session cookie, or an API token), not an id it asserts.
 
 ### Frame partials `_oauth-brand.php`, `_oauth-buttons.php`, `_google-signin.php` — now found through `Response::framePiecePath()`
 
@@ -1611,8 +1618,8 @@ $this->adoptFrameFrom($_SERVER['HTTP_REFERER'] ?? null);
 **Why.** Three things were wrong with it.
 
 - It ran on **every** request, so every visitor — bots included — was handed a session
-  file. That is one of the two writes behind the accumulated session store described in
-  the site's `SESSION_LIFECYCLE_HANDOFF.md`.
+  file. That is one of the two writes that gave every visitor a session file (see "A session
+  starts only when it is needed", above).
 - The stored value was the frame of the last module *that browser* touched. Another tab or
   an hour ago counted, so a shared module frequently rendered in a frame nothing on the
   current path had asked for.

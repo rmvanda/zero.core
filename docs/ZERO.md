@@ -290,6 +290,36 @@ A session older than `SESSION_REGENERATE_INTERVAL` seconds gets a new session id
 - The check runs at the end of `defineConstants()`, the first point at which the interval is known.
 - The old session is not deleted at once, so a request already in flight with the old id still finds its session. It is marked obsolete (`$_SESSION['obsolete_at']`), answers for `Application::SESSION_OBSOLETE_GRACE` seconds (60), and is then refused: `new Application()` destroys it and the client starts an empty session under a new id.
 - Signing in is separate: `Session::establish()` rotates the id and deletes the old session.
+- The session is read only (see Session start). The check opens it for writing only when it is due a new id, and checks again under the lock: a parallel request may have rotated it already.
+
+### Session lifetime
+
+PHP sets how long a session lasts, with two settings that are changed together:
+
+- `session.cookie_lifetime`: how long the browser keeps the session cookie.
+- `session.gc_maxlifetime`: how long the server keeps a session file that is not written.
+
+Make them equal. A cookie that outlives its file signs the visitor out early; a file that outlives
+its cookie is kept for nothing.
+
+A request that only reads sends no new cookie and does not write the file. The id rotation does
+both, so a visitor who makes a request within the lifetime stays signed in: the lifetime counts
+from the last rotation (at most `SESSION_REGENERATE_INTERVAL` after the last visit). The session
+cookie is the persistent login. There is no separate remember-me token.
+
+Set the cookie flags in `php.ini` or the site's FPM pool: `session.cookie_secure`,
+`session.cookie_httponly`, `session.cookie_samesite = Lax`. `Session::end()` expires the cookie with
+the same flags.
+
+### Session store
+
+Each site keeps its sessions apart from every other site on the host: its own
+`session.save_path`, best set with `php_admin_value` in an FPM pool of its own, and
+`session.use_strict_mode = on`, so that an id the client chooses is replaced.
+
+Sites that share a save path read each other's sessions. `Session::userId()` trusts
+`$_SESSION['user_id']`, so a login on one site is a login on the other, as whatever account has
+that id there.
 
 ### Key Constants
 
