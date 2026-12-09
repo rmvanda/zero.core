@@ -261,18 +261,26 @@ A string that takes a value holds `%s` where the value goes (`USER_LOGIN_HEADING
 
 ### Session start
 
-A request has a PHP session only when it needs one:
+A request has a PHP session only when it needs one, and the session is read only by default:
 
-- The request carries the session cookie: `new Application()` starts that session.
-- Code is about to write to `$_SESSION`: it calls `Session::start()` first. `Session::establish()`,
-  `#[RequireLogin]` (the return URL), the OAuth and email-link sign-ins, and a module that keeps
-  state for a visitor (a guest's Slots bank, an unlocked Paste) do this.
+- The request carries the session cookie: `new Application()` reads that session
+  (`Session::read()`, `read_and_close`). No lock is held, so the parallel requests of one page do
+  not wait for each other. `$_SESSION` holds the values, but a write to it is not saved.
+- Code that writes opens the session for writing first, which takes the lock and starts a session
+  when there is none. An endpoint declares `#[WritesSession]` (the OAuth and email-link sign-ins,
+  a guest's Slots spin, an unlocked Paste). Framework code calls `Session::start()`:
+  `Session::establish()`, `Session::end()`, `#[RequireLogin]` (the return URL), the time-based
+  id rotation.
 - A request with an API token (`Authorization: Bearer zk_…`) never has one. `Session::start()`
   does nothing for it, and the login `#[AllowWithToken]` writes lasts for the request.
 
 Without a session, `$_SESSION` reads as empty, so `Session::isLoggedIn()` is false. A visitor who
 only reads pages leaves no session file. `Session::start()` stamps a new session with the time it
 was created (`$_SESSION['created_at']`).
+
+A write without `#[WritesSession]` is lost, and `Session::checkUnsaved()` reports it at the end of
+the request as a PHP warning that names the endpoint and the changed keys. See
+[attributes/WritesSession.md](attributes/WritesSession.md).
 
 ### Session regeneration
 

@@ -130,6 +130,7 @@ Listed in pipeline order.
 | `RequiredParams` | Require GET/POST parameters to be present | [RequiredParams.md](attributes/RequiredParams.md) |
 | `Sanitize` | Clean GET/POST parameters in place | [Sanitize.md](attributes/Sanitize.md) |
 | `Validate` | Check parameter format and values (partial) | [Validate.md](attributes/Validate.md) |
+| `WritesSession` | The endpoint writes to `$_SESSION`: open the session for writing | [WritesSession.md](attributes/WritesSession.md) |
 
 **`AllowWithToken`** (`core/attribute/AllowWithToken.php`, no parameters). With
 no `Authorization` header it passes, leaving normal session auth to the gates
@@ -161,7 +162,8 @@ class level before method level. The order to declare them in:
 #[AllowedMethods('POST')]         //  7. Request shape, after auth
 #[RequiredParams('data')]         //  8. Required parameters
 #[Sanitize(['data'])]             //  9. After the params are known to be present
-#[Validate([...])]                // 10. Last, so it judges the sanitized value
+#[Validate([...])]                // 10. After Sanitize, so it judges the sanitized value
+#[WritesSession]                  // 11. Last: only a request let in takes the session's lock
 ```
 
 `core/tests/module/AttributeOrderTest.php` enforces this (its `ORDER` constant
@@ -181,6 +183,8 @@ would have authenticated it runs.
   before it every Bearer-authenticated request is logged with no user.
 - **Auth before request shape.** An anonymous caller gets `401` rather than a
   `405` or `400` that confirms the endpoint exists and what it accepts.
+- **`WritesSession` last.** It takes the session's lock and can start a session,
+  so only a request that every other attribute let in does that.
 
 ## Typical endpoint
 

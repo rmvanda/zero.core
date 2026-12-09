@@ -58,20 +58,19 @@ class Application {
             return;
         }
 
-        // Start the session of a visitor who has one: the request carries its
-        // cookie. Any other request gets a session only when code writes to
-        // it, through Session::start(). A visitor who only reads pages leaves
-        // no session file.
-        if (!isset($_COOKIE[session_name()])) {
-            return;
-        }
-        Session::start();
+        // Read the session of a visitor who has one: the request carries its
+        // cookie. It is read only, and no lock is held (Session::read()). Any
+        // request gets a writable session only when code writes to it,
+        // through #[WritesSession] or Session::start(). A visitor who only
+        // reads pages leaves no session file.
+        Session::read();
 
         // A session whose id was replaced (regenerateAgedSession()) answers
         // for a short grace period and is then refused: the id is dead, and
         // whoever presents it, a stale tab or a thief, starts again with an
         // empty session under a new id.
         if (self::sessionIsObsolete($_SESSION['obsolete_at'] ?? null, time())) {
+            Session::start();
             $_SESSION = [];
             session_destroy();
             session_id(session_create_id());
@@ -143,11 +142,20 @@ class Application {
      */
     private function regenerateAgedSession(): void
     {
-        if (session_status() !== PHP_SESSION_ACTIVE || headers_sent() || isset($_SESSION['obsolete_at'])) {
+        // The session was read only (Session::read()). Only a session that
+        // exists has a created_at, and only one that is due a new id is
+        // opened for writing.
+        if (!isset($_SESSION['created_at']) || headers_sent() || isset($_SESSION['obsolete_at'])) {
             return;
         }
-        $createdAt = (int) ($_SESSION['created_at'] ?? 0);
+        $createdAt = (int) $_SESSION['created_at'];
         if (self::sessionIsAged($createdAt, time(), self::sessionRegenerateInterval())) {
+            Session::start();
+            // Read again under the lock: a parallel request may have given
+            // this session its new id in the meantime.
+            if (isset($_SESSION['obsolete_at'])) {
+                return;
+            }
             $_SESSION['obsolete_at'] = time();
             session_regenerate_id(false);
             unset($_SESSION['obsolete_at']);

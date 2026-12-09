@@ -26,7 +26,7 @@ Session::user();                // ?User
 Session::isLoggedIn();          // logged in and verified
 Session::can('allow.polly');    // does the logged-in user have the capability? false for nobody
 
-Session::start();               // start the session before the first write to $_SESSION
+Session::start();               // open the session for writing (an endpoint uses #[WritesSession])
 Session::establish($user);      // the single writer of the login session
 Session::end();                 // the single place it is torn down
 ```

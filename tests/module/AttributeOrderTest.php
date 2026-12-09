@@ -15,6 +15,7 @@ use Zero\Core\Attribute\RequirePermission;
 use Zero\Core\Attribute\RestrictIP;
 use Zero\Core\Attribute\Sanitize;
 use Zero\Core\Attribute\Validate;
+use Zero\Core\Attribute\WritesSession;
 
 /**
  * Attribute order is an invariant, and this is what enforces it.
@@ -71,8 +72,11 @@ class AttributeOrderTest extends ZeroTestCase
      *                     exists and what it accepts.
      *   RequiredParams    Nothing to validate until the caller is allowed in.
      *   Sanitize          After the params are known to be present.
-     *   Validate          Last, so it judges the value that will actually be
-     *                     used rather than the one before sanitizing.
+     *   Validate          After Sanitize, so it judges the value that will
+     *                     actually be used rather than the one before sanitizing.
+     *   WritesSession     Last. It takes the session's lock (and starts a
+     *                     session when there is none), so only a request that
+     *                     every check before it has let in does that.
      */
     private const ORDER = [
         RestrictIP::class,
@@ -85,6 +89,7 @@ class AttributeOrderTest extends ZeroTestCase
         RequiredParams::class,
         Sanitize::class,
         Validate::class,
+        WritesSession::class,
     ];
 
     /** Endpoint name used to exercise the __call fallback: never a real method. */

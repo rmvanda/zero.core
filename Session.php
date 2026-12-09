@@ -29,13 +29,44 @@ final class Session
     }
 
     /**
-     * Start the session, when the request does not have one yet.
+     * $_SESSION as read(), serialized, while the session is open for reading
+     * only. Null once start() opens it for writing, and for a request with an
+     * API token. checkUnsaved() compares $_SESSION with it.
+     */
+    private static ?string $snapshot = null;
+
+    /**
+     * Open the session for reading. Application::__construct() calls this for
+     * every request without an API token.
      *
-     * A request gets a session only when the visitor already has one (its
-     * cookie; Application::__construct() starts it) or when code is about to
-     * write to it. Call this before the first write to $_SESSION. A request
-     * that presents an API token never gets a session (see
-     * Application::__construct()), so this does nothing for it.
+     * A request that carries the session cookie gets its session read and the
+     * file let go at once (read_and_close): no lock is held, so the parallel
+     * requests of one page do not wait for each other. $_SESSION holds the
+     * values for the whole request, but nothing written to it is saved. Code
+     * that writes opens the session for writing first: an endpoint declares
+     * #[WritesSession], framework code calls start().
+     *
+     * A request without the cookie has no session.
+     */
+    public static function read(): void
+    {
+        if (isset($_COOKIE[session_name()])) {
+            session_start(['read_and_close' => true]);
+        }
+        self::$snapshot = serialize($_SESSION ?? null);
+        register_shutdown_function([self::class, 'checkUnsaved']);
+    }
+
+    /**
+     * Open the session for writing: take its lock and read it again. The
+     * lock is held to the end of the request, and PHP then saves $_SESSION.
+     * Without a session, this starts one.
+     *
+     * Call it before the session is read for a value that is written back
+     * (a balance, a single-use nonce), so that no other request changes the
+     * value in between. An endpoint does this with #[WritesSession]; framework
+     * code calls this method. A request that presents an API token never gets
+     * a session (see Application::__construct()), so this does nothing for it.
      */
     public static function start(): void
     {
@@ -43,6 +74,7 @@ final class Session
             return;
         }
         session_start();
+        self::$snapshot = null;
 
         // Initialize timestamp for new sessions. The time-based regeneration
         // that reads it is regenerateAgedSession(), run from defineConstants():
@@ -51,6 +83,40 @@ final class Session
         if (!isset($_SESSION['created_at'])) {
             $_SESSION['created_at'] = time();
         }
+    }
+
+    /**
+     * At the end of a request that read the session and did not open it for
+     * writing, report a change to $_SESSION: it is not saved. The endpoint
+     * that made it is missing #[WritesSession]. Registered by read() as a
+     * shutdown function, so it runs on every way a request can end, exit
+     * included.
+     *
+     * The warning names the endpoint and the changed top-level keys, never
+     * their values: a session holds addresses and nonces. It goes to the PHP
+     * error log, where the acceptance tests also find it.
+     */
+    public static function checkUnsaved(): void
+    {
+        if (self::$snapshot === null) {
+            return;
+        }
+        $before = unserialize(self::$snapshot) ?? [];
+        $after  = $_SESSION ?? [];
+        if ($before === $after) {
+            return;
+        }
+        $keys = array_keys(array_diff_key($before, $after) + array_diff_key($after, $before));
+        foreach ($after as $key => $value) {
+            if (array_key_exists($key, $before) && $before[$key] !== $value) {
+                $keys[] = $key;
+            }
+        }
+        trigger_error(
+            'Session write without #[WritesSession] on /' . Request::$moduleOrig . '/' . Request::$endpointOrig
+            . ': ' . implode(', ', $keys) . ' not saved',
+            E_USER_WARNING
+        );
     }
 
     /** Memoized per request. Null between requests and after end(). */
@@ -243,6 +309,11 @@ final class Session
     public static function end(): void
     {
         self::$user = null;
+        // Destroying the session writes it: open it for writing first. A
+        // request without the session cookie has no session to end.
+        if (isset($_COOKIE[session_name()])) {
+            self::start();
+        }
         $_SESSION      = [];
 
         if (session_status() !== PHP_SESSION_ACTIVE) {

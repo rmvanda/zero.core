@@ -10,6 +10,21 @@ that text belongs in this file.
 
 Newest first.
 
+## 2026-12 — The session is read only by default
+
+### The session lock for the whole request — REMOVED
+
+A request with a session held its lock from `session_start()` to the end of the request. The
+parallel requests of one page ran one after the other. Comfy and Sandbox called
+`session_write_close()` to let go of it early.
+
+| Was | Now |
+|-----|-----|
+| The session opened for writing, locked to the end of the request | Read without a lock (`Session::read()`, `read_and_close`); a write is not saved |
+| Any code could write to `$_SESSION` | An endpoint declares `#[WritesSession]`; framework code calls `Session::start()` |
+| A write that was not saved went unnoticed | `Session::checkUnsaved()` raises a PHP warning naming the endpoint and the keys |
+| `regenerateAgedSession()` ran on the open session | It opens the session for writing only when the session is due a new id |
+
 ## 2026-12 — A session starts only when it is needed
 
 ### The session of every request — REMOVED

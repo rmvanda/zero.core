@@ -93,7 +93,7 @@ core's `composer.json` at runtime; it documents what to install.
 | `Modules.php`, `ModulesIni.php` | Where a module is and whether it is on; the one writer of `app/modules.ini`. |
 | `Strings.php` | Wording as constants, from `strings/*.ini`. |
 | `exception/` | The exceptions core throws (`Zero\Core\Exception`): `HTTPError`, `StaleFileException`, `FileNotWritableException`. `throw new HTTPError(404, $detail)` anywhere in a request renders the error page in the module's own frame; a JSON client gets `HTTPError::toArray()`. |
-| `attribute/` | The declarative gates: `RequireLogin`, `RequirePermission`, `AllowWithToken`, `AllowedMethods`, `RequiredParams`, `Sanitize`, `Validate`, `RestrictIP`, `AuditLog`, and the shelved `RequireAuthLevel`. See [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md). |
+| `attribute/` | The declarative gates: `RequireLogin`, `RequirePermission`, `AllowWithToken`, `AllowedMethods`, `RequiredParams`, `Sanitize`, `Validate`, `RestrictIP`, `AuditLog`, `WritesSession`, and the shelved `RequireAuthLevel`. See [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md). |
 
 ## Data and who may do what
 

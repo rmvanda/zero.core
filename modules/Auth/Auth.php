@@ -8,6 +8,7 @@ use \Zero\Core\Console;
 use \Zero\Core\Request;
 use \Zero\Core\Attribute\RequireLogin;
 use \Zero\Core\Attribute\AllowedMethods;
+use \Zero\Core\Attribute\WritesSession;
 use \Zero\Core\Module\Auth\Model\AuthToken;
 use \Zero\Core\Module\Auth\Model\RegistrationFields;
 use \Zero\Lib\Mail\Mail;
@@ -82,12 +83,12 @@ class Auth extends \Zero\Core\Module {
 
     /**
      * Begins the handling of OAuth authentication with third-party services.
+     * The OAuth state is kept in the session until the provider sends the
+     * visitor back, so a sign-in starts one.
      */
+    #[WritesSession]
     public function user()
     {
-        // The OAuth state is kept in the session until the provider sends the
-        // visitor back, so a sign-in starts one.
-        Session::start();
         unset($_SESSION['oauth_connect']);   // a normal login is never a connect
         $this->loadAdapter();
         $this->assertProviderAvailable();
@@ -104,6 +105,7 @@ class Auth extends \Zero\Core\Module {
      * Entry: /auth/connect?via={code}
      */
     #[RequireLogin]
+    #[WritesSession]
     public function connect()
     {
         $this->loadAdapter();               // reads ?via from the query; 404s on unknown provider
@@ -133,8 +135,10 @@ class Auth extends \Zero\Core\Module {
     }
 
     /**
-     * OAuth callback handler
+     * OAuth callback handler. A Google one-tap sign-in can arrive without a
+     * session: it did not go through user().
      */
+    #[WritesSession]
     public function complete()
     {
         // The callback no longer needs ?via — the provider's via code is encoded in
@@ -181,9 +185,7 @@ class Auth extends \Zero\Core\Module {
 
         // Proven — publish it. findOrCreateUser() writes
         // $_SESSION['user']['new'] on a new account, so the key has to exist
-        // before that call. A Google one-tap sign-in can arrive without a
-        // session: it did not go through user().
-        Session::start();
+        // before that call.
         $this->user = $_SESSION['user'] = $identity;
 
         // Get or create the account, then build the session. Both this path and
@@ -650,6 +652,7 @@ class Auth extends \Zero\Core\Module {
      * intermittent, org-specific failure that looks like nothing in the logs.
      */
     #[AllowedMethods(['GET', 'POST'])]
+    #[WritesSession]
     public function token()
     {
         // Keep the token out of any third-party Referer.
@@ -693,9 +696,6 @@ class Auth extends \Zero\Core\Module {
             // stored — the exact "valid link, invalid nonce" failure this fix
             // exists to remove. Appending also keeps newest last, so the -5
             // cap evicts the oldest interstitial rather than the newest.
-            // The nonce is kept in the session until the visitor submits the
-            // interstitial, so the interstitial starts one.
-            Session::start();
             $nonces = is_array($_SESSION['token_nonce'] ?? null) ? $_SESSION['token_nonce'] : [];
             unset($nonces[$selector]);
             $nonces[$selector]       = $nonce;
@@ -726,12 +726,6 @@ class Auth extends \Zero\Core\Module {
 
         // The POST must carry the nonce from the interstitial we rendered.
         // Single-use: consumed whether or not it matches.
-        // The interstitial started a session to keep the nonce. Without that
-        // session there is no nonce to match.
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            $this->respond($this->viewPath . 'token-invalid.php');
-            return;
-        }
         $selector = str_contains($raw, ':') ? explode(':', $raw, 2)[0] : '';
         $nonce    = is_string($_POST['n'] ?? null) ? $_POST['n'] : '';
         // Same is_array guard as the GET branch: on a pre-upgrade session this

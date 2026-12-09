@@ -21,7 +21,11 @@ a request with an API token has no session: the owner is signed in for that requ
 file is written, a session cookie sent with the token is not read, and a request without the
 token, or with a revoked one, is refused.
 
-All three classes get their site from the `BareSite` trait (`BareSite.php`): the build, the lock, one
+`SessionWriteTest` proves that the session is read only by default: a write with
+`#[WritesSession]` is saved, a read leaves the session closed, and a write without the attribute
+is not saved and raises the warning that names it.
+
+All four classes get their site from the `BareSite` trait (`BareSite.php`): the build, the lock, one
 request per PHP process, the captured mail. A new acceptance class uses the trait and
 `require_once`s it, since the test autoloader does not map this folder.
 
