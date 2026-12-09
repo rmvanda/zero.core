@@ -46,7 +46,9 @@ $_REQUEST = $get + $spec['post'];
 
 if ($spec['sid'] !== null) {
     // Continue the session the way the browser's cookie would.
-    session_id($spec['sid']);
+    // The cookie itself, not session_id(): Application starts a session only
+    // for a request that carries the session cookie.
+    $_COOKIE[session_name()] = $spec['sid'];
 }
 
 register_shutdown_function(static function () use ($spec): void {

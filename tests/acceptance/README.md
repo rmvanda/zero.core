@@ -4,8 +4,9 @@
 empty database loaded with `core/sql/core.sql`, and a `database.ini` that names it give a home
 page and an email-link sign-in with no other code.
 
-Each request is the temp site's `index.php` run in its own PHP process (`request-driver.php`).
-The tests: the home page, the login page, register / verify-link / sign-in-link sign-in and the
+Each request is the temp site's `index.php` run in its own PHP process (`request-driver.php`). A
+test continues a session by sending its id as the session cookie, as a browser does.
+The tests: the home page, the login page, no session for a page that only reads, register / verify-link / sign-in-link sign-in and the
 profile page, `/admin` with and without `allow.admin`, a module switched off in `modules.ini`
 answering 404, and a probe that every request ran on the throwaway database.
 

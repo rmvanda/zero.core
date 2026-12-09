@@ -55,6 +55,28 @@ final class BareSiteTest extends TestCase
     }
 
     /**
+     * A visitor without a session cookie gets a session only when the site
+     * writes to one. Reading pages leaves no session file; a gated page stores
+     * where to come back to after sign-in, and that starts the session.
+     */
+    public function testOnlyAWriteStartsASession(): void
+    {
+        $files = fn() => count(glob(self::$tmp . '/sessions/sess_*') ?: []);
+        $before = $files();
+
+        foreach (['/', '/user/login', '/no-such-page'] as $uri) {
+            $r = $this->request($uri);
+            $this->assertSame('', $r['sid'], "$uri started no session");
+        }
+        $this->assertSame($before, $files(), 'pages that only read wrote no session file');
+
+        $r = $this->request('/user/profile');
+        $this->assertSame(302, $r['status']);
+        $this->assertNotSame('', $r['sid'], 'storing the return URL started a session');
+        $this->assertSame($before + 1, $files());
+    }
+
+    /**
      * Unknown address, then registration, then the verification link, then a
      * second sign-in with the login link. The login form posts to /auth/signin,
      * which never creates an account (it answers the same for any address);

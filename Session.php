@@ -28,6 +28,31 @@ final class Session
                $_SESSION['verified'];
     }
 
+    /**
+     * Start the session, when the request does not have one yet.
+     *
+     * A request gets a session only when the visitor already has one (its
+     * cookie; Application::__construct() starts it) or when code is about to
+     * write to it. Call this before the first write to $_SESSION. A request
+     * that presents an API token never gets a session (see
+     * Application::__construct()), so this does nothing for it.
+     */
+    public static function start(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE || Request::apiToken() !== null) {
+            return;
+        }
+        session_start();
+
+        // Initialize timestamp for new sessions. The time-based regeneration
+        // that reads it is regenerateAgedSession(), run from defineConstants():
+        // SESSION_REGENERATE_INTERVAL comes from an .ini file, and no .ini has
+        // been read yet when Application's constructor runs.
+        if (!isset($_SESSION['created_at'])) {
+            $_SESSION['created_at'] = time();
+        }
+    }
+
     /** Memoized per request. Null between requests and after end(). */
     private static ?User $user = null;
 
@@ -135,6 +160,10 @@ final class Session
         // user() call in the same request does not keep returning the
         // previous user.
         self::$user = null;
+
+        // A visitor without a session gets one here. For an API-token request
+        // this does nothing, and the login lasts for that request only.
+        self::start();
 
         // Rotate at the privilege boundary. Application only rotates on a
         // timer (regenerateAgedSession()), which leaves a session-fixation

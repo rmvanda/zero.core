@@ -10,6 +10,22 @@ that text belongs in this file.
 
 Newest first.
 
+## 2026-12 — A session starts only when it is needed
+
+### The session of every request — REMOVED
+
+`Application::__construct()` started a PHP session for every request and wrote
+`$_SESSION['created_at']` into it. Every visitor, a crawler's single request included, left a
+session file that was kept for 7 days.
+
+| Was | Now |
+|-----|-----|
+| `session_start()` for every request | A session starts when the request carries the session cookie, or when code calls `Session::start()` before it writes |
+| The constructor wrote `created_at` | `Session::start()` writes it for a new session |
+| Slots started its own session (`SlotsModel::startSession()`) and stored a guest's fresh bank on the first view | `Session::start()` in `saveBank()`; the bank is stored when a spin first changes it |
+| Bingo kept the card in the session and in a file named for the visitor's IP address, in the web root | The session only |
+| The acceptance driver continued a session with `session_id()` | It sends the id as the session cookie |
+
 ## 2026-12 — A request with an API token has no session
 
 ### The session of an API-token request — REMOVED

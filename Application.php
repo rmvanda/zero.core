@@ -20,6 +20,8 @@ function pprint($m){
 require_once __DIR__ . "/Modules.php";
 // The constructor asks Request::apiToken() before the autoloader is registered.
 require_once __DIR__ . "/Request.php";
+// The constructor starts a returning visitor's session with Session::start().
+require_once __DIR__ . "/Session.php";
 
 class Application {
 
@@ -56,10 +58,14 @@ class Application {
             return;
         }
 
-        // Start session for all module requests
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
+        // Start the session of a visitor who has one: the request carries its
+        // cookie. Any other request gets a session only when code writes to
+        // it, through Session::start(). A visitor who only reads pages leaves
+        // no session file.
+        if (!isset($_COOKIE[session_name()])) {
+            return;
         }
+        Session::start();
 
         // A session whose id was replaced (regenerateAgedSession()) answers
         // for a short grace period and is then refused: the id is dead, and
@@ -69,15 +75,8 @@ class Application {
             $_SESSION = [];
             session_destroy();
             session_id(session_create_id());
-            session_start();
-        }
-
-        // Initialize timestamp for new sessions. The time-based regeneration
-        // that reads it is regenerateAgedSession(), run from defineConstants():
-        // SESSION_REGENERATE_INTERVAL comes from an .ini file, and no .ini has
-        // been read yet when this constructor runs.
-        if (!isset($_SESSION['created_at'])) {
-            $_SESSION['created_at'] = time();
+            // Session::start() also gives the new session its created_at.
+            Session::start();
         }
     }
 

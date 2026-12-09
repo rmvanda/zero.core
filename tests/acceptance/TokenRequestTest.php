@@ -133,9 +133,7 @@ PHP);
         $this->assertSame(200, $r['status'], $r['body']);
         $this->assertSame((int) $owner, $r['json']['data']['user_id'], 'the token decides who is signed in, not the cookie');
         $this->assertFalse($r['json']['data']['session'], 'the session the cookie names was not started');
-        // ($r['sid'] is not checked here: the driver sets the id the cookie
-        // carries before the request runs, so session_id() reports it whether
-        // or not a session was started.)
+        $this->assertSame('', $r['sid'], 'no session id');
         $this->assertSame($saved, file_get_contents($file), 'the other account\'s session is unchanged');
     }
 

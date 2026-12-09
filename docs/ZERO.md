@@ -8,7 +8,7 @@ How the Zero Framework works under the hood. For what is in the repository and h
 
 | Class | Purpose |
 |-------|---------|
-| `\Zero\Core\Application` | Front controller — output buffering, session start, autoloading, constants, routing |
+| `\Zero\Core\Application` | Front controller — output buffering, session start (returning visitors), autoloading, constants, routing |
 | `\Zero\Core\Request` | Parses URL into module/endpoint/args |
 | `\Zero\Core\Response` | View rendering, JSON/HTML response handling |
 | `\Zero\Core\Module` | Base class for modules (extends Response) |
@@ -22,7 +22,7 @@ How the Zero Framework works under the hood. For what is in the repository and h
 
 `index.php` defines `ZERO_ROOT`, `ROOT_PATH`, `VIEW_PATH` and `MODULE_PATH` and calls the four `Application` methods (`core/README.md` shows the file).
 
-1. `new Application()` starts output buffering and the PHP session, and stamps a new session with the time it was created.
+1. `new Application()` starts output buffering. When the request carries the session cookie, it starts that session (`Session::start()`). Any other request has no session until code writes to it (see Session start).
 2. `registerAutoloaders()` configures `Modules`, registers the class loading described below and loads the plugins.
 3. `parseRequest()` builds `Request` from the URL: `/module/endpoint/arg1/arg2` → module, endpoint, args array. Module and endpoint are lowercased, and kebab-case becomes camelCase (`/user-profile/edit` → `UserProfile::edit()`). An empty path is `index/index`; a path of one segment gets the endpoint `index`.
 4. `defineConstants()` reads the strings and config files (see Configuration System).
@@ -258,6 +258,21 @@ Wording is constants too, from `.ini` files read by `Zero\Core\Strings` with `IN
 Write each value wrapped in double quotes: `KEY="We'll email you a link; it says "hi" = done."`. Inside the quotes a single quote, `=`, `;` and double quotes are literal, and a backslash is a backslash. Without the quotes `;` starts a comment and surrounding spaces are dropped.
 
 A string that takes a value holds `%s` where the value goes (`USER_LOGIN_HEADING="Sign in to %s"`). Fill it with `Strings::fill(USER_LOGIN_HEADING, SITE_SHORT_NAME)`, never with `sprintf()`: `fill()` replaces `%s` and leaves every other percent sign as written, so a site's wording cannot make a page fail.
+
+### Session start
+
+A request has a PHP session only when it needs one:
+
+- The request carries the session cookie: `new Application()` starts that session.
+- Code is about to write to `$_SESSION`: it calls `Session::start()` first. `Session::establish()`,
+  `#[RequireLogin]` (the return URL), the OAuth and email-link sign-ins, and a module that keeps
+  state for a visitor (a guest's Slots bank, an unlocked Paste) do this.
+- A request with an API token (`Authorization: Bearer zk_…`) never has one. `Session::start()`
+  does nothing for it, and the login `#[AllowWithToken]` writes lasts for the request.
+
+Without a session, `$_SESSION` reads as empty, so `Session::isLoggedIn()` is false. A visitor who
+only reads pages leaves no session file. `Session::start()` stamps a new session with the time it
+was created (`$_SESSION['created_at']`).
 
 ### Session regeneration
 

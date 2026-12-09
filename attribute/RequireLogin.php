@@ -71,6 +71,7 @@ class RequireLogin {
         // rather than rewritten: both consumers already fall back to '/'.
         $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
         if (Request::isSiteRelative($requestUri)) {
+            Session::start();
             $_SESSION['return_url'] = $requestUri;
         } else {
             Console::warn("RequireLogin refusing to store non-relative return_url '{$requestUri}'");
