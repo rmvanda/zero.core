@@ -17,6 +17,7 @@ Third-party (OAuth2/OIDC) sign-in, provider connection management, and logout.
 | `/auth/signin` | GET/POST | Request a one-time sign-in link by email |
 | `/auth/token` | GET/POST | GET confirms, POST consumes the emailed token and establishes the session |
 | `/auth/disconnect` | POST | Forget a provider's stored tokens (`#[RequireLogin]`, `#[AllowedMethods('POST')]`) |
+| `/auth/password` | POST | Username/password sign-in; 404 unless the site sets `AUTH_PASSWORD_LOGIN=1` |
 | `/auth/logout` | GET | Destroy session, redirect to `/` |
 
 `/auth/complete` takes **no `?via`** in the normal flow: the provider's via-code is prefixed onto
@@ -213,7 +214,16 @@ The `RegistrationFields` machinery that reads the config and renders extra field
 just dormant while the config is empty. `user_profile` rows are written and read through the
 `Zero\Core\Access\User` instance API: `->storeProfile($values, $fieldDefs)` and `->profile()`.
 
-**Passwords are still not implemented.** `user_credential` is not built.
+**Passwords exist only as an opt-in for demo/test accounts.** A site that defines
+`AUTH_PASSWORD_LOGIN=1` (e.g. in `app/config/auth.ini`) gets a password form on
+`/user/login` and the `POST /auth/password` endpoint; otherwise the form is absent and the
+endpoint 404s. Credentials are rows of `user_credential` (`core/sql/migrations/auth_user_credential.sql`,
+not in `core.sql`: apply it per site), read and written by `Model\Credential`. A row has a
+`username` separate from `users.email`; the form accepts either. There is no registration,
+reset or nonce for this path — accounts get a password only from
+`bin/set-password.php` (which also creates the account verified and can `--grant`
+capabilities). The account must still be verified and not disabled; `login_provider` is
+`'password'`.
 
 **`Auth::register()`'s own input validation has no automated coverage** — nothing in the test
 suite calls `register()` directly. The following cases are verified by hand only; re-check them

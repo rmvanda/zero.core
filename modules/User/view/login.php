@@ -27,6 +27,26 @@
             <button type="submit" class="register-submit">Email me a sign-in link</button>
         </form>
 
+        <?php if (\Zero\Core\Module\Auth\Model\Credential::enabled()): ?>
+            <!-- Username/password sign-in, for demo and test accounts. Shown only when
+                 the site sets AUTH_PASSWORD_LOGIN=1; see Auth::password(). -->
+            <div class="login-divider"><span><?= htmlspecialchars(USER_LOGIN_PASSWORD_DIVIDER, ENT_NOQUOTES) ?></span></div>
+            <?php if (($_GET['pw'] ?? '') === 'bad'): ?>
+                <p class="login-password-error"><?= htmlspecialchars(USER_LOGIN_PASSWORD_ERROR, ENT_NOQUOTES) ?></p>
+            <?php endif; ?>
+            <form action="/auth/password" method="post" class="register-form login-password-form">
+                <label class="register-field" for="login-username">
+                    <span class="register-label"><?= htmlspecialchars(USER_LOGIN_USERNAME_LABEL, ENT_NOQUOTES) ?></span>
+                    <input id="login-username" name="login" type="text" autocomplete="username" required>
+                </label>
+                <label class="register-field" for="login-password">
+                    <span class="register-label"><?= htmlspecialchars(USER_LOGIN_PASSWORD_LABEL, ENT_NOQUOTES) ?></span>
+                    <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+                </label>
+                <button type="submit" class="register-submit"><?= htmlspecialchars(USER_LOGIN_PASSWORD_SUBMIT, ENT_NOQUOTES) ?></button>
+            </form>
+        <?php endif; ?>
+
         <?php if ($buttonsPartial = $this->framePiecePath('_oauth-buttons')) { include $buttonsPartial; } ?>
 
         <div class="login-privacy">

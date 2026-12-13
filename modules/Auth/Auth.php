@@ -10,6 +10,7 @@ use \Zero\Core\Attribute\RequireLogin;
 use \Zero\Core\Attribute\AllowedMethods;
 use \Zero\Core\Attribute\WritesSession;
 use \Zero\Core\Module\Auth\Model\AuthToken;
+use \Zero\Core\Module\Auth\Model\Credential;
 use \Zero\Core\Module\Auth\Model\RegistrationFields;
 use \Zero\Lib\Mail\Mail;
 
@@ -24,6 +25,7 @@ use \Zero\Lib\Mail\Mail;
  * - /auth/register - Manual (passwordless) registration + verification email
  * - /auth/signin - Request a one-time magic-link sign-in email
  * - /auth/token - Confirm (GET) and consume (POST) an emailed one-time link
+ * - /auth/password - Username/password sign-in, only when AUTH_PASSWORD_LOGIN=1
  */
 class Auth extends \Zero\Core\Module {
 
@@ -641,6 +643,60 @@ class Auth extends \Zero\Core\Module {
 
         $this->sent = true;
         $this->respond($this->viewPath . 'signin.php');
+    }
+
+    /**
+     * Username/password sign-in, for demo and test accounts.
+     *
+     * Off (404) unless the site defines AUTH_PASSWORD_LOGIN=1. Credentials live in
+     * `user_credential` and are set from the command line
+     * (core/modules/Auth/bin/set-password.php); there is no registration or reset
+     * for them. `login` is the credential's username or the account's email.
+     *
+     * Every failure answers the same way, so the form does not reveal which
+     * usernames exist. The account must be verified and not disabled, as for
+     * the emailed link.
+     *
+     * Like /auth/token, this runs unauthenticated and creates a session, but it
+     * carries no nonce: it is a demo convenience, not a primary sign-in method.
+     */
+    #[AllowedMethods('POST')]
+    #[WritesSession]
+    public function password()
+    {
+        if (!Credential::enabled()) {
+            throw new \Zero\Core\Exception\HTTPError(404, "Not found");
+        }
+
+        $login    = is_string($_POST['login'] ?? null) ? $_POST['login'] : '';
+        $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+
+        $userId = Credential::verify($login, $password);
+        $user   = $userId !== null ? User::find($userId) : null;
+
+        if (!$user || $user->isDisabled() || (int) $user->verified !== 1) {
+            // A small fixed delay makes guessing slow without any bookkeeping.
+            usleep(500000);
+            header('Location: /user/login?pw=bad');
+            return;
+        }
+
+        \Zero\Core\Session::establish($user);
+        $_SESSION['login_provider'] = 'password';
+
+        // Same return_url handling as token(): burned on read, used only when
+        // site-relative.
+        $redirect = '/';
+        if (isset($_SESSION['return_url'])) {
+            $stored = $_SESSION['return_url'];
+            unset($_SESSION['return_url']);
+            if (Request::isSiteRelative($stored)) {
+                $redirect = $stored;
+            } else {
+                Console::warn("Auth::password ignoring non-relative return_url '{$stored}'");
+            }
+        }
+        header('Location: ' . $redirect);
     }
 
     /**
