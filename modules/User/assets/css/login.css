@@ -67,3 +67,30 @@
 .login-privacy a:hover {
     text-decoration: underline;
 }
+
+/* Optional username/password sign-in (AUTH_PASSWORD_LOGIN=1). */
+.login-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.5rem 0 1rem;
+    color: var(--text-dimmed);
+    font-size: 0.9rem;
+}
+
+.login-divider::before,
+.login-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--border-color);
+}
+
+.login-password-error {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    color: var(--text-secondary);
+    background: rgba(255, 80, 80, 0.1);
+    border-left: 4px solid var(--color-error, #d33);
+    border-radius: 4px;
+    text-align: left;
+}
